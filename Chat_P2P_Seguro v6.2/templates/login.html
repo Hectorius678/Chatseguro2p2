@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guardianes H.E. - [ACCESS TERMINAL]</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: #0a0e1a;
+            color: #28B1D7;
+            overflow-x: hidden;
+        }
+        
+        /* Matrix background */
+        #matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.04;
+        }
+        
+        .content {
+            position: relative;
+            z-index: 1;
+        }
+        
+        .login-card {
+            background: linear-gradient(135deg, #0f1520 0%, #0a0e1a 100%);
+            border: 2px solid #28B1D7;
+            animation: cardFloat 3s ease-in-out infinite;
+        }
+        
+        @keyframes cardFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .logo-glow {
+            animation: logoPulse 3s ease-in-out infinite;
+        }
+        
+        @keyframes logoPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.85; }
+        }
+        
+        .input-terminal {
+            background: rgba(40, 177, 215, 0.08);
+            border: 2px solid #28B1D7;
+            color: #28B1D7;
+            font-family: 'Share Tech Mono', monospace;
+            transition: all 0.2s ease;
+        }
+        
+        .input-terminal:focus {
+            outline: none;
+            border-color: #3dc9ed;
+            background: rgba(40, 177, 215, 0.12);
+        }
+        
+        .input-terminal::placeholder {
+            color: #3dc9ed;
+        }
+        
+        .btn-hacker {
+            background: linear-gradient(135deg, #0f1520 0%, #1a2332 100%);
+            border: 2px solid #28B1D7;
+            color: #28B1D7;
+            font-family: 'Share Tech Mono', monospace;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-hacker:hover:not(:disabled) {
+            background: #28B1D7;
+            color: #0a0e1a;
+            transform: translateY(-2px);
+        }
+
+        .btn-hacker:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .error-banner {
+            background: rgba(255, 0, 0, 0.1);
+            border: 2px solid #ff0000;
+            animation: glitch 0.5s ease-in;
+        }
+        
+        @keyframes glitch {
+            0% { transform: translateX(-2px); }
+            25% { transform: translateX(2px); }
+            50% { transform: translateX(-2px); }
+            75% { transform: translateX(2px); }
+            100% { transform: translateX(0); }
+        }
+        
+        .mono {
+            font-family: 'Share Tech Mono', monospace;
+        }
+        
+        .scan-line {
+            position: fixed;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #28B1D7, transparent);
+            animation: scan 3s linear infinite;
+            opacity: 0.2;
+            z-index: 1000;
+            pointer-events: none;
+        }
+        
+        @keyframes scan {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100vh); }
+        }
+        
+        .glitch-text {
+            position: relative;
+        }
+        
+        .feature-item {
+            transition: all 0.3s ease;
+            border-left: 2px solid transparent;
+            padding-left: 8px;
+        }
+        
+        .feature-item:hover {
+            border-left-color: #28B1D7;
+            transform: translateX(5px);
+        }
+
+        /* Animación typing para el placeholder */
+        @keyframes typing {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .typing-placeholder::placeholder {
+            animation: typing 1.5s ease-in-out infinite;
+        }
+
+        /* Validación visual */
+        .input-valid {
+            border-color: #28B1D7 !important;
+            background: rgba(40, 177, 215, 0.15);
+        }
+
+        .input-invalid {
+            border-color: #ff0000 !important;
+            background: rgba(255, 0, 0, 0.1);
+        }
+
+        /* Contador de caracteres */
+        .char-counter {
+            font-size: 10px;
+            transition: color 0.3s ease;
+        }
+
+        .char-counter.warning {
+            color: #ffaa00;
+        }
+
+        .char-counter.danger {
+            color: #ff0000;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <!-- Scan line -->
+    <div class="scan-line"></div>
+    
+    <!-- Matrix background -->
+    <canvas id="matrix-bg"></canvas>
+
+    <div class="w-full max-w-md content">
+        <!-- Logo y Título -->
+        <div class="text-center mb-8">
+            <div class="relative inline-block mb-4">
+                <!-- Logo PNG -->
+                <img src="/static/logo.png" alt="Guardianes H.E." class="w-32 h-32 mx-auto logo-glow object-contain">
+            </div>
+            <h1 class="text-5xl font-black mb-2 glitch-text mono" style="color: #28B1D7;" data-text="GUARDIANES H.E.">
+                GUARDIANES H.E.
+            </h1>
+            <p class="text-sm font-medium mono tracking-wider" style="color: #28B1D7;">[SECURE P2P TERMINAL v6.0]</p>
+            <div class="flex items-center justify-center space-x-3 mt-3 text-xs" style="color: #28B1D7;">
+                <i data-lucide="shield-check" class="w-3 h-3"></i>
+                <span class="mono">END-TO-END ENCRYPTED</span>
+                <span>•</span>
+                <i data-lucide="network" class="w-3 h-3"></i>
+                <span class="mono">PEER-TO-PEER</span>
+            </div>
+        </div>
+
+        <!-- Login Card -->
+        <div class="login-card p-8 rounded-xl">
+            
+            <!-- Error Message -->
+            {% if error %}
+            <div class="error-banner text-red-400 p-4 rounded-lg mb-6 flex items-start mono text-sm" role="alert">
+                <i data-lucide="alert-triangle" class="w-5 h-5 mr-3 flex-shrink-0 mt-0.5 animate-pulse"></i>
+                <div>
+                    <p class="font-bold">[ACCESS DENIED]</p>
+                    <p class="text-xs mt-1">{{ error }}</p>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Form -->
+            <form method="POST" action="/" class="space-y-5" id="loginForm">
+                <div>
+                    <label for="username" class="block text-sm font-bold mb-2 flex items-center justify-between mono" style="color: #28B1D7;">
+                        <span class="flex items-center">
+                            <i data-lucide="terminal" class="w-4 h-4 mr-2"></i>
+                            [AGENT CODENAME]
+                        </span>
+                        <span id="charCounter" class="char-counter" style="color: #28B1D7;">0/20</span>
+                    </label>
+                    <div class="relative">
+                        <input 
+                            type="text" 
+                            id="username" 
+                            name="username" 
+                            required 
+                            minlength="3"
+                            maxlength="20"
+                            pattern="[A-Za-z0-9_-]+"
+                            placeholder="> ENTER YOUR CODENAME..."
+                            class="input-terminal typing-placeholder w-full px-4 py-3 rounded-lg mono text-sm pr-10"
+                            autocomplete="off"
+                            autofocus
+                        >
+                        <div id="validIcon" class="absolute right-3 top-1/2 transform -translate-y-1/2 hidden">
+                            <i data-lucide="check-circle" class="w-5 h-5" style="color: #28B1D7;"></i>
+                        </div>
+                        <div id="invalidIcon" class="absolute right-3 top-1/2 transform -translate-y-1/2 hidden">
+                            <i data-lucide="x-circle" class="w-5 h-5 text-red-400"></i>
+                        </div>
+                    </div>
+                    <div class="mt-2 space-y-1">
+                        <p class="text-xs mono flex items-center" style="color: #3dc9ed;">
+                            <i data-lucide="info" class="w-3 h-3 mr-1"></i>
+                            ALLOWED: A-Z, 0-9, _ and -
+                        </p>
+                        <p id="lengthWarning" class="text-xs mono hidden" style="color: #ffaa00;">
+                            <i data-lucide="alert-circle" class="w-3 h-3 mr-1 inline"></i>
+                            Minimum 3 characters required
+                        </p>
+                    </div>
+                </div>
+                
+                <button 
+                    type="submit" 
+                    id="submitBtn"
+                    class="btn-hacker w-full py-3 rounded-lg focus:outline-none mono text-sm font-bold flex items-center justify-center transition-all"
+                >
+                    <i data-lucide="arrow-right-circle" class="w-5 h-5 mr-2"></i>
+                    [INITIATE SECURE CONNECTION]
+                </button>
+            </form>
+
+            <!-- Quick Tips -->
+            <div class="mt-6 pt-6" style="border-top: 1px solid #1a2332;">
+                <p class="text-xs font-bold mb-3 mono flex items-center" style="color: #28B1D7;">
+                    <i data-lucide="lightbulb" class="w-3 h-3 mr-2"></i>
+                    [QUICK TIPS]:
+                </p>
+                <ul class="space-y-2 text-xs mono" style="color: #3dc9ed;">
+                    <li class="feature-item flex items-start">
+                        <i data-lucide="check" class="w-3 h-3 mr-2 flex-shrink-0 mt-0.5" style="color: #28B1D7;"></i>
+                        <span>Your codename will be visible to other agents on the network</span>
+                    </li>
+                    <li class="feature-item flex items-start">
+                        <i data-lucide="check" class="w-3 h-3 mr-2 flex-shrink-0 mt-0.5" style="color: #28B1D7;"></i>
+                        <span>Choose a unique name to avoid conflicts</span>
+                    </li>
+                    <li class="feature-item flex items-start">
+                        <i data-lucide="check" class="w-3 h-3 mr-2 flex-shrink-0 mt-0.5" style="color: #28B1D7;"></i>
+                        <span>All communications are encrypted end-to-end</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- System Features -->
+            <div class="mt-6 pt-6" style="border-top: 1px solid #1a2332;">
+                <p class="text-xs font-bold mb-3 mono flex items-center" style="color: #28B1D7;">
+                    <i data-lucide="cpu" class="w-3 h-3 mr-2"></i>
+                    [SYSTEM CAPABILITIES]:
+                </p>
+                <ul class="space-y-2 text-xs mono" style="color: #3dc9ed;">
+                    <li class="feature-item flex items-center">
+                        <i data-lucide="radio" class="w-3 h-3 mr-2" style="color: #28B1D7;"></i>
+                        UDP BROADCAST PEER DISCOVERY
+                    </li>
+                    <li class="feature-item flex items-center">
+                        <i data-lucide="lock" class="w-3 h-3 mr-2" style="color: #28B1D7;"></i>
+                        HTTPS + SSL AUTO-REGENERATION
+                    </li>
+                    <li class="feature-item flex items-center">
+                        <i data-lucide="users-2" class="w-3 h-3 mr-2" style="color: #28B1D7;"></i>
+                        ENCRYPTED GROUP CHANNELS
+                    </li>
+                    <li class="feature-item flex items-center">
+                        <i data-lucide="shield-check" class="w-3 h-3 mr-2" style="color: #28B1D7;"></i>
+                        MESSAGE READ RECEIPTS
+                    </li>
+                    <li class="feature-item flex items-center">
+                        <i data-lucide="zap" class="w-3 h-3 mr-2" style="color: #28B1D7;"></i>
+                        REAL-TIME WEBSOCKET
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Status -->
+            <div class="mt-6 pt-6 text-center" style="border-top: 1px solid #1a2332;">
+                <div class="flex items-center justify-center space-x-2 mb-2">
+                    <div class="w-2 h-2 rounded-full animate-pulse" style="background-color: #28B1D7;"></div>
+                    <span class="text-xs mono font-bold" style="color: #28B1D7;">[SYSTEM ONLINE]</span>
+                </div>
+                <p class="text-xs mono" style="color: #3dc9ed;">
+                    // SECURE CONNECTION ESTABLISHED
+                </p>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center mt-6 text-xs mono" style="color: #28B1D7;">
+            <p class="mb-1">[GUARDIANES H.E. v6.0 | HACKER EDITION]</p>
+            <p style="color: #3dc9ed;">PROTECTED BY END-TO-END ENCRYPTION | © 2025</p>
+        </div>
+    </div>
+
+    <script>
+        // Matrix background
+        const canvas = document.getElementById('matrix-bg');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン';
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = Array(Math.floor(columns)).fill(1);
+        
+        function drawMatrix() {
+            ctx.fillStyle = 'rgba(10, 14, 26, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#28B1D7';
+            ctx.font = fontSize + 'px monospace';
+            
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars.charAt(Math.floor(Math.random() * chars.length));
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+        
+        setInterval(drawMatrix, 50);
+        
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // Form handling
+        lucide.createIcons();
+
+        const form = document.getElementById('loginForm');
+        const input = document.getElementById('username');
+        const charCounter = document.getElementById('charCounter');
+        const validIcon = document.getElementById('validIcon');
+        const invalidIcon = document.getElementById('invalidIcon');
+        const lengthWarning = document.getElementById('lengthWarning');
+        const submitBtn = document.getElementById('submitBtn');
+
+        // Validación en tiempo real
+        function validateInput() {
+            const value = input.value.trim();
+            const length = value.length;
+            
+            // Actualizar contador
+            charCounter.textContent = `${length}/20`;
+            
+            if (length === 0) {
+                charCounter.style.color = '#28B1D7';
+                input.classList.remove('input-valid', 'input-invalid');
+                validIcon.classList.add('hidden');
+                invalidIcon.classList.add('hidden');
+                lengthWarning.classList.add('hidden');
+                return;
+            }
+
+            // Actualizar color del contador
+            if (length >= 18) {
+                charCounter.className = 'char-counter danger';
+            } else if (length >= 15) {
+                charCounter.className = 'char-counter warning';
+            } else {
+                charCounter.style.color = '#28B1D7';
+            }
+            
+            // Validar patrón
+            const pattern = /^[A-Za-z0-9_-]+$/;
+            const isValidPattern = pattern.test(value);
+            const isValidLength = length >= 3 && length <= 20;
+            
+            if (isValidPattern && isValidLength) {
+                input.classList.remove('input-invalid');
+                input.classList.add('input-valid');
+                validIcon.classList.remove('hidden');
+                invalidIcon.classList.add('hidden');
+                lengthWarning.classList.add('hidden');
+                lucide.createIcons();
+            } else {
+                input.classList.remove('input-valid');
+                input.classList.add('input-invalid');
+                validIcon.classList.add('hidden');
+                invalidIcon.classList.remove('hidden');
+                
+                if (!isValidLength) {
+                    lengthWarning.classList.remove('hidden');
+                } else {
+                    lengthWarning.classList.add('hidden');
+                }
+                
+                lucide.createIcons();
+            }
+        }
+
+        input.addEventListener('input', validateInput);
+        input.addEventListener('keyup', validateInput);
+
+        form.addEventListener('submit', function(e) {
+            const username = input.value.trim();
+            
+            if (username.length < 3) {
+                e.preventDefault();
+                alert('[ERROR] CODENAME MUST BE AT LEAST 3 CHARACTERS');
+                input.focus();
+                return false;
+            }
+            
+            if (!/^[A-Za-z0-9_-]+$/.test(username)) {
+                e.preventDefault();
+                alert('[ERROR] INVALID CHARACTERS DETECTED\nAllowed: A-Z, 0-9, _ and -');
+                input.focus();
+                return false;
+            }
+            
+            // Deshabilitar botón y mostrar loading
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i data-lucide="loader" class="w-5 h-5 mr-2 animate-spin"></i> [ESTABLISHING CONNECTION...]';
+            lucide.createIcons();
+            
+            // Mostrar animación de conexión
+            setTimeout(() => {
+                if (!form.submitted) {
+                    submitBtn.innerHTML = '<i data-lucide="wifi" class="w-5 h-5 mr-2 animate-pulse"></i> [CONNECTING TO NETWORK...]';
+                    lucide.createIcons();
+                }
+            }, 1000);
+        });
+
+        // Focus automático
+        input.focus();
+
+        // Prevenir doble submit
+        form.addEventListener('submit', function() {
+            form.submitted = true;
+        });
+    </script>
+</body>
+</html>

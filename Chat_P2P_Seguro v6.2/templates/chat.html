@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guardianes H.E. - {{ username }} [SECURE]</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.0/socket.io.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: #1e2a3a;
+            color: #28B1D7;
+            overflow: hidden;
+        }
+        
+        /* Efecto Matrix de fondo */
+        #matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.03;
+            pointer-events: none;
+        }
+        
+        .mono {
+            font-family: 'Share Tech Mono', monospace;
+        }
+        
+        /* Barra superior estilo terminal */
+        .terminal-header {
+            background: linear-gradient(180deg, #0f1520 0%, #0a0e1a 100%);
+            border-bottom: 2px solid #28B1D7;
+        }
+        
+        /* Sidebar oscuro con bordes cyan */
+        #peer-sidebar {
+            background: linear-gradient(180deg, #0d1218 0%, #0a0e1a 100%);
+            border-right: 2px solid #28B1D7;
+        }
+        
+        /* Área de chat con efecto terminal */
+        #chat-area {
+            background: #1e2a3a;
+            position: relative;
+        }
+        
+        /* Peers con efecto hover */
+        .peer-item, .group-item {
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-left: 3px solid transparent;
+            background: rgba(40, 177, 215, 0.1);
+            border: 1px solid rgba(40, 177, 215, 0.2);
+        }
+        
+        .peer-item:hover, .group-item:hover {
+            background: rgba(40, 177, 215, 0.15);
+            border-left-color: #28B1D7;
+            transform: translateX(4px);
+        }
+        
+        .peer-item.active, .group-item.active {
+            background: rgba(40, 177, 215, 0.25);
+            border-left-color: #28B1D7;
+            border: 1px solid #28B1D7;
+        }
+        
+        /* Indicador de estado parpadeante */
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.9); }
+        }
+        
+        .status-online { 
+            background: #28B1D7;
+        }
+        
+        .status-both { 
+            background: #3dc9ed;
+        }
+        
+        .status-udp { 
+            background: #ffaa00;
+        }
+        
+        .status-offline { 
+            background: #444444;
+            animation: none;
+        }
+        
+        /* Mensajes estilo terminal */
+        .message-bubble {
+            max-width: 75%;
+            animation: slideIn 0.3s ease-out;
+            font-family: 'Share Tech Mono', monospace;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .message-sent {
+            background: linear-gradient(135deg, #2a3f5f 0%, #1e3a52 100%);
+            border: 1px solid #28B1D7;
+            border-left: 3px solid #28B1D7;
+        }
+        
+        .message-received {
+            background: linear-gradient(135deg, #253649 0%, #1e3a52 100%);
+            border: 1px solid #3dc9ed;
+            border-left: 3px solid #3dc9ed;
+        }
+        
+        /* Tick de lectura cyan con escudo */
+        .read-tick {
+            display: inline-flex;
+            align-items: center;
+            color: #28B1D7;
+            font-size: 0.75rem;
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        /* Sistema de mensajes del sistema */
+        .system-message {
+            animation: glitch 0.5s ease-in;
+            text-align: center;
+            font-family: 'Share Tech Mono', monospace;
+        }
+        
+        @keyframes glitch {
+            0% { transform: translateX(-2px); }
+            25% { transform: translateX(2px); }
+            50% { transform: translateX(-2px); }
+            75% { transform: translateX(2px); }
+            100% { transform: translateX(0); }
+        }
+        
+        /* Scrollbar personalizado */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(40, 177, 215, 0.1);
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #28B1D7;
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3dc9ed;
+        }
+        
+        /* Botones estilo hacker */
+        .btn-hacker {
+            background: linear-gradient(135deg, #0f1520 0%, #1a2332 100%);
+            border: 2px solid #28B1D7;
+            color: #28B1D7;
+            font-family: 'Share Tech Mono', monospace;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-hacker:hover {
+            background: #28B1D7;
+            color: #0a0e1a;
+            transform: translateY(-2px);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #1a0000 0%, #330000 100%);
+            border: 2px solid #ff0000;
+            color: #ff0000;
+        }
+        
+        .btn-danger:hover {
+            background: #ff0000;
+            color: #0a0e1a;
+        }
+        
+        /* Input estilo terminal */
+        .input-terminal {
+            background: rgba(40, 177, 215, 0.1);
+            border: 2px solid #28B1D7;
+            color: #28B1D7;
+            font-family: 'Share Tech Mono', monospace;
+            transition: all 0.2s ease;
+        }
+        
+        .input-terminal:focus {
+            outline: none;
+            border-color: #3dc9ed;
+            background: rgba(40, 177, 215, 0.15);
+        }
+        
+        .input-terminal::placeholder {
+            color: #1a5f75;
+        }
+        
+        /* Logo simple sin efectos */
+        .logo-glow {
+            animation: logoPulse 3s ease-in-out infinite;
+        }
+        
+        @keyframes logoPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.85; }
+        }
+        
+        /* Texto con efecto glitch ocasional */
+        .glitch-text {
+            position: relative;
+        }
+        
+        .glitch-text::before,
+        .glitch-text::after {
+            content: attr(data-text);
+            position: absolute;
+            left: 0;
+            opacity: 0;
+        }
+        
+        .glitch-text:hover::before {
+            animation: glitch-anim 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+            color: #3dc9ed;
+            z-index: -1;
+        }
+        
+        .glitch-text:hover::after {
+            animation: glitch-anim 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) reverse both;
+            color: #5ed4f0;
+            z-index: -1;
+        }
+        
+        @keyframes glitch-anim {
+            0% {
+                opacity: 0;
+                transform: translateX(0);
+            }
+            10% {
+                opacity: 1;
+                transform: translateX(-2px);
+            }
+            20% {
+                opacity: 1;
+                transform: translateX(2px);
+            }
+            100% {
+                opacity: 0;
+                transform: translateX(0);
+            }
+        }
+        
+        /* Conexión indicator parpadeante */
+        .connection-indicator {
+            animation: blink 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        /* Badge estilo hackerman */
+        .badge-hacker {
+            background: rgba(40, 177, 215, 0.2);
+            border: 1px solid #28B1D7;
+            color: #28B1D7;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-family: 'Share Tech Mono', monospace;
+        }
+        
+        /* Animación de escaneo */
+        @keyframes scan {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+        
+        .scan-line {
+            position: fixed;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #28B1D7, transparent);
+            animation: scan 3s linear infinite;
+            opacity: 0.3;
+            z-index: 1000;
+            pointer-events: none;
+        }
+        
+        /* Modal para crear grupos */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 9999;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(5px);
+        }
+        
+        .modal-content {
+            background: linear-gradient(135deg, #0f1520 0%, #0a0e1a 100%);
+            border: 2px solid #28B1D7;
+            margin: 5% auto;
+            padding: 30px;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 10px;
+            animation: modalSlideIn 0.3s ease-out;
+        }
+        
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .close-modal {
+            color: #ff0000;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .close-modal:hover {
+            color: #ff5555;
+        }
+        
+        /* Notificaciones Popup estilo Hacker */
+        .notification-popup {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            min-width: 350px;
+            max-width: 400px;
+            background: linear-gradient(135deg, #0f1520 0%, #1a2332 100%);
+            border: 2px solid #28B1D7;
+            border-radius: 8px;
+            padding: 16px;
+            animation: slideInRight 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 10000;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .notification-popup:hover {
+            transform: translateX(-5px) scale(1.02);
+        }
+        
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(400px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .notification-popup.closing {
+            animation: slideOutRight 0.3s ease-out forwards;
+        }
+        
+        @keyframes slideOutRight {
+            to {
+                opacity: 0;
+                transform: translateX(400px);
+            }
+        }
+        
+        .notification-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(40, 177, 215, 0.3);
+        }
+        
+        .notification-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #28B1D7;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        
+        .notification-icon {
+            width: 24px;
+            height: 24px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        .notification-close {
+            background: transparent;
+            border: 1px solid #ff0000;
+            color: #ff0000;
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+        
+        .notification-close:hover {
+            background: #ff0000;
+            color: #000;
+        }
+        
+        .notification-body {
+            color: #28B1D7;
+            font-family: 'Rajdhani', sans-serif;
+        }
+        
+        .notification-sender {
+            font-size: 16px;
+            font-weight: bold;
+            color: #3dc9ed;
+            margin-bottom: 4px;
+        }
+        
+        .notification-message {
+            font-size: 13px;
+            color: #28B1D7;
+            opacity: 0.9;
+            line-height: 1.4;
+            max-height: 60px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .notification-time {
+            font-size: 11px;
+            color: #28B1D7;
+            opacity: 0.7;
+            margin-top: 8px;
+            font-family: 'Share Tech Mono', monospace;
+            text-align: right;
+        }
+        
+        .notification-progress {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #28B1D7, #3dc9ed);
+            width: 100%;
+            animation: shrinkWidth 5s linear forwards;
+        }
+        
+        @keyframes shrinkWidth {
+            from { width: 100%; }
+            to { width: 0%; }
+        }
+        
+        .notification-badge {
+            background: rgba(40, 177, 215, 0.2);
+            border: 1px solid #28B1D7;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            color: #28B1D7;
+            font-family: 'Share Tech Mono', monospace;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+    <!-- Línea de escaneo -->
+    <div class="scan-line"></div>
+    
+    <!-- Canvas Matrix background -->
+    <canvas id="matrix-bg"></canvas>
+
+    <!-- Sidebar de Peers y Grupos -->
+    <div id="peer-sidebar" class="w-80 flex flex-col p-4">
+        <!-- Header con Logo -->
+        <div class="mb-4 text-center terminal-header p-4 rounded-lg">
+            <div class="mb-2">
+                <img src="/static/logo.png"
+                     alt="Guardianes H.E." 
+                     class="w-16 h-16 mx-auto logo-glow object-contain">
+            </div>
+            <h1 class="text-xl font-bold tracking-wider glitch-text" data-text="GUARDIANES H.E.">
+                <span class="mono">GUARDIANES H.E.</span>
+            </h1>
+            <p class="text-xs mt-1 mono tracking-wide" style="color: #28B1D7;">[SECURE P2P NETWORK]</p>
+        </div>
+
+        <!-- Info del Usuario Local -->
+        <div class="bg-black bg-opacity-50 p-3 rounded-lg mb-3" style="border: 1px solid #28B1D7;">
+            <div class="flex items-center mb-2">
+                <i data-lucide="terminal" class="w-4 h-4 mr-2" style="color: #28B1D7;"></i>
+                <span class="font-semibold mono text-sm" style="color: #28B1D7;">IDENTITY</span>
+            </div>
+            <p class="text-sm font-bold mono" style="color: #3dc9ed;">{{ username }}</p>
+            <div class="text-xs mt-1 flex items-center mono" style="color: #28B1D7;">
+                <i data-lucide="cpu" class="w-3 h-3 mr-1" style="color: #28B1D7;"></i>
+                <span id="local-ip-display">{{ local_ip }}:{{ web_port }}</span>
+            </div>
+        </div>
+
+        <!-- Estado de Conexión -->
+        <div class="bg-black bg-opacity-50 p-2 rounded-lg mb-3" style="border: 1px solid #28B1D7;">
+            <div class="flex items-center justify-between text-xs mono">
+                <span class="text-gray-400">[STATUS]</span>
+                <span id="connection-status" class="flex items-center">
+                    <span class="status-dot status-offline"></span>
+                    <span id="status-text" style="color: #28B1D7;">CONNECTING...</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Tabs: Peers / Groups -->
+        <div class="flex mb-3" style="border-bottom: 1px solid #28B1D7;">
+            <button id="tab-peers" class="flex-1 py-2 text-sm font-bold mono btn-hacker active-tab" style="border-right: 1px solid #28B1D7;">
+                PEERS
+            </button>
+            <button id="tab-groups" class="flex-1 py-2 text-sm font-bold mono hover:bg-opacity-20" style="color: #3dc9ed;">
+                GROUPS
+            </button>
+        </div>
+
+        <!-- Lista de Peers -->
+        <div id="peers-section" class="flex-grow overflow-hidden flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-xs font-bold mono flex items-center" style="color: #3dc9ed;">
+                    <i data-lucide="users" class="w-3 h-3 mr-1" style="color: #3dc9ed;"></i>
+                    DETECTED [<span id="peer-count">0</span>]
+                </h3>
+            </div>
+            <div id="peers-list" class="flex-grow overflow-y-auto space-y-1 pr-1">
+                <p class="text-xs p-3 text-center mono" style="color: #28B1D7;">Scanning network...</p>
+            </div>
+        </div>
+
+        <!-- Lista de Grupos -->
+        <div id="groups-section" class="flex-grow overflow-hidden flex-col hidden">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-xs font-bold mono flex items-center" style="color: #3dc9ed;">
+                    <i data-lucide="users-2" class="w-3 h-3 mr-1" style="color: #3dc9ed;"></i>
+                    GROUPS [<span id="group-count">0</span>]
+                </h3>
+                <button id="create-group-btn" class="text-xs px-2 py-1 btn-hacker rounded">
+                    + NEW
+                </button>
+            </div>
+            <div id="groups-list" class="flex-grow overflow-y-auto space-y-1 pr-1">
+                <p class="text-xs p-3 text-center mono" style="color: #28B1D7;">No groups yet</p>
+            </div>
+        </div>
+
+        <!-- Botón de Logout -->
+        <button id="logout-btn" class="mt-3 w-full py-2 btn-danger rounded-lg font-semibold mono text-sm flex items-center justify-center">
+            <i data-lucide="power" class="w-4 h-4 mr-2"></i>
+            [DISCONNECT]
+        </button>
+    </div>
+
+    <!-- Área Principal de Chat -->
+    <div id="chat-area" class="flex-grow flex flex-col p-4">
+        
+        <!-- Header del Chat -->
+        <div class="terminal-header p-4 rounded-lg mb-4" style="border: 1px solid #28B1D7;">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-opacity-20 rounded flex items-center justify-center" style="background-color: rgba(40, 177, 215, 0.2); border: 2px solid #28B1D7;">
+                        <i data-lucide="user" class="w-5 h-5" style="color: #28B1D7;"></i>
+                    </div>
+                    <div>
+                        <h2 id="recipient-name" class="text-lg font-bold mono" style="color: #28B1D7;">SELECT TARGET</h2>
+                        <p id="recipient-status" class="text-xs mono" style="color: #3dc9ed;">No recipient selected</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Área de Mensajes -->
+        <div id="message-list" class="flex-grow overflow-y-auto space-y-2 mb-4 p-4 bg-black bg-opacity-50 rounded-lg" style="border: 1px solid #28B1D7;">
+            <div class="flex items-center justify-center h-full">
+                <div class="text-center">
+                    <i data-lucide="message-square-code" class="w-12 h-12 mx-auto mb-3" style="color: #28B1D7; opacity: 0.5;"></i>
+                    <p class="text-sm font-semibold mono" style="color: #28B1D7;">SELECT PEER TO INITIATE COMMUNICATION</p>
+                    <p class="text-xs mt-1 mono" style="color: #3dc9ed;">[ENCRYPTED CHANNEL READY]</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Área de Input -->
+        <div id="input-area" class="terminal-header p-4 rounded-lg" style="border: 1px solid #28B1D7;">
+            <div class="flex items-center space-x-2">
+                <input 
+                    type="text" 
+                    id="message-input" 
+                    placeholder="> ENTER ENCRYPTED MESSAGE..." 
+                    class="flex-1 px-4 py-2 input-terminal rounded-lg mono text-sm" 
+                    disabled
+                >
+                <button 
+                    id="send-button" 
+                    class="px-5 py-2 btn-hacker text-sm font-bold rounded-lg flex items-center disabled:opacity-50 disabled:cursor-not-allowed mono"
+                    disabled
+                >
+                    <i data-lucide="send" class="w-4 h-4 mr-2"></i>
+                    TRANSMIT
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Crear Grupos -->
+    <div id="group-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 class="text-2xl font-bold mb-4 mono" style="color: #28B1D7;">[CREATE GROUP]</h2>
+            
+            <div class="mb-4">
+                <label class="block text-sm font-bold mb-2 mono" for="group-name-input" style="color: #28B1D7;">
+                    GROUP NAME:
+                </label>
+                <input 
+                    type="text" 
+                    id="group-name-input" 
+                    class="input-terminal w-full px-3 py-2 rounded mono" 
+                    placeholder="Enter group name..."
+                    maxlength="30"
+                >
+            </div>
+            
+            <div class="mb-4">
+                <label class="block text-sm font-bold mb-2 mono" style="color: #28B1D7;">
+                    SELECT MEMBERS:
+                </label>
+                <div id="group-members-list" class="max-h-40 overflow-y-auto space-y-2 bg-black bg-opacity-30 p-2 rounded" style="border: 1px solid #28B1D7;">
+                    <!-- Peers will be listed here as checkboxes -->
+                </div>
+            </div>
+            
+            <div class="flex justify-end space-x-2">
+                <button id="cancel-group-btn" class="px-4 py-2 btn-danger rounded mono">
+                    CANCEL
+                </button>
+                <button id="confirm-group-btn" class="px-4 py-2 btn-hacker rounded mono">
+                    CREATE
+                </button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const socket = io();
+    const localUsername = '{{ username }}';
+    const localIP = '{{ local_ip }}';
+    const localPort = {{ web_port }};
+    
+    let selectedRecipient = null;
+    let selectedGroup = null;
+    let isGroupChat = false;
+    let peerData = {
+        peers: {},
+        socketio_connected: [],
+        udp_peers: {}
+    };
+    let groups = {};
+
+    // Mensajes enviados para tracking
+    let sentMessages = {};
+
+    // Sonido de notificación
+    const notificationSound = new Audio('/static/new-notification.mp3');
+    notificationSound.volume = 0.5;
+
+    // ========== MATRIX BACKGROUND ==========
+    
+    const canvas = document.getElementById('matrix-bg');
+    const ctx = canvas.getContext('2d');
+    
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    
+    const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン';
+    const fontSize = 14;
+    const columns = canvas.width / fontSize;
+    const drops = Array(Math.floor(columns)).fill(1);
+    
+    function drawMatrix() {
+        ctx.fillStyle = 'rgba(30, 42, 58, 0.05)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.fillStyle = '#28B1D7';
+        ctx.font = fontSize + 'px monospace';
+        
+        for (let i = 0; i < drops.length; i++) {
+            const text = chars.charAt(Math.floor(Math.random() * chars.length));
+            ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+            
+            if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                drops[i] = 0;
+            }
+            drops[i]++;
+        }
+    }
+    
+    setInterval(drawMatrix, 50);
+    
+    window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+
+    // ========== UTILIDADES ==========
+    
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    // Sistema de notificaciones popup
+    let notificationCounter = 0;
+    const activeNotifications = new Set();
+    
+    function showNotification(sender, message, type = 'message') {
+        // Reproducir sonido de notificación
+        try {
+            notificationSound.currentTime = 0;
+            notificationSound.play().catch(e => console.log('No se pudo reproducir el sonido:', e));
+        } catch (e) {
+            console.log('Error al reproducir sonido:', e);
+        }
+
+        notificationCounter++;
+        const notifId = `notif-${notificationCounter}`;
+        
+        const notification = document.createElement('div');
+        notification.className = 'notification-popup';
+        notification.id = notifId;
+        notification.style.bottom = `${20 + (activeNotifications.size * 140)}px`;
+        
+        const iconSvg = type === 'group' ? 
+            '<i data-lucide="users-2" class="notification-icon"></i>' :
+            '<i data-lucide="message-circle" class="notification-icon"></i>';
+        
+        const badge = type === 'group' ? 
+            '<span class="notification-badge">GROUP</span>' :
+            '<span class="notification-badge">P2P</span>';
+        
+        notification.innerHTML = `
+            <div class="notification-header">
+                <div class="notification-title">
+                    ${iconSvg}
+                    <span>[NEW MESSAGE]</span>
+                </div>
+                <button class="notification-close" onclick="closeNotification('${notifId}')">
+                    ×
+                </button>
+            </div>
+            <div class="notification-body">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                    <div class="notification-sender">${escapeHtml(sender)}</div>
+                    ${badge}
+                </div>
+                <div class="notification-message">${escapeHtml(message)}</div>
+                <div class="notification-time">[${formatTimestamp()}]</div>
+            </div>
+            <div class="notification-progress"></div>
+        `;
+        
+        document.body.appendChild(notification);
+        activeNotifications.add(notifId);
+        lucide.createIcons();
+        
+        // Hacer clic en la notificación para ir al chat
+        notification.onclick = (e) => {
+            if (!e.target.classList.contains('notification-close')) {
+                if (type === 'group') {
+                    const groupEntry = Object.entries(groups).find(([id, data]) => 
+                        data.members.includes(sender) || data.creator === sender
+                    );
+                    if (groupEntry) {
+                        selectGroup(groupEntry[0], groupEntry[1]);
+                    }
+                } else {
+                    selectPeer(sender);
+                }
+                closeNotification(notifId);
+            }
+        };
+        
+        // Auto-cerrar después de 5 segundos
+        setTimeout(() => {
+            closeNotification(notifId);
+        }, 5000);
+    }
+    
+    function closeNotification(notifId) {
+        const notification = document.getElementById(notifId);
+        if (notification && activeNotifications.has(notifId)) {
+            notification.classList.add('closing');
+            activeNotifications.delete(notifId);
+            
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+                repositionNotifications();
+            }, 300);
+        }
+    }
+    
+    function repositionNotifications() {
+        const notifications = Array.from(activeNotifications);
+        notifications.forEach((notifId, index) => {
+            const notification = document.getElementById(notifId);
+            if (notification) {
+                notification.style.bottom = `${20 + (index * 140)}px`;
+            }
+        });
+    }
+    
+    window.closeNotification = closeNotification;
+
+    function formatTimestamp(timestamp = null) {
+        const date = timestamp ? new Date(timestamp * 1000) : new Date();
+        return date.toLocaleTimeString('es-ES', { 
+            hour: '2-digit', 
+            minute: '2-digit',
+            second: '2-digit'
+        });
+    }
+
+    function generateMessageId() {
+        return 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    }
+
+    // ========== ACTUALIZACIÓN DE UI ==========
+    
+    function updateConnectionStatus(connected) {
+        const statusDot = document.querySelector('#connection-status .status-dot');
+        const statusText = document.getElementById('status-text');
+        
+        if (connected) {
+            statusDot.className = 'status-dot status-online';
+            statusText.textContent = 'ONLINE';
+            statusText.style.color = '#28B1D7';
+            statusText.className = 'font-semibold mono';
+        } else {
+            statusDot.className = 'status-dot status-offline';
+            statusText.textContent = 'OFFLINE';
+            statusText.className = 'text-red-400 font-semibold mono';
+        }
+    }
+
+    function updatePeerList() {
+        const list = document.getElementById('peers-list');
+        const countEl = document.getElementById('peer-count');
+        
+        const peers = Object.entries(peerData.peers).filter(([username]) => username !== localUsername);
+        
+        countEl.textContent = peers.length;
+        
+        if (peers.length === 0) {
+            list.innerHTML = `
+                <div class="text-center p-6">
+                    <i data-lucide="radar" class="w-10 h-10 mx-auto mb-2" style="color: #28B1D7;"></i>
+                    <p class="text-xs mono" style="color: #3dc9ed;">Scanning network...</p>
+                </div>
+            `;
+            lucide.createIcons();
+            return;
+        }
+
+        peers.sort((a, b) => a[0].localeCompare(b[0]));
+
+        list.innerHTML = '';
+        
+        peers.forEach(([username, info]) => {
+            const connectionType = info.connection_type || 'offline';
+            
+            let statusClass, statusIcon;
+            
+            switch(connectionType) {
+                case 'both':
+                    statusClass = 'status-both';
+                    statusIcon = 'zap';
+                    break;
+                case 'websocket':
+                    statusClass = 'status-online';
+                    statusIcon = 'wifi';
+                    break;
+                case 'udp':
+                    statusClass = 'status-udp';
+                    statusIcon = 'radio';
+                    break;
+                default:
+                    statusClass = 'status-offline';
+                    statusIcon = 'wifi-off';
+            }
+
+            const peerDiv = document.createElement('div');
+            peerDiv.className = `peer-item p-2 rounded ${selectedRecipient === username && !isGroupChat ? 'active' : ''}`;
+            peerDiv.setAttribute('data-username', username);
+            
+            peerDiv.innerHTML = `
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center space-x-2">
+                        <span class="${statusClass} status-dot"></span>
+                        <span class="font-semibold text-sm mono" style="color: #28B1D7;">${escapeHtml(username)}</span>
+                    </div>
+                    <i data-lucide="${statusIcon}" class="w-3 h-3" style="color: #28B1D7;"></i>
+                </div>
+                <div class="text-xs mono" style="color: #3dc9ed;">${info.ip}:${info.port}</div>
+            `;
+            
+            peerDiv.onclick = () => selectPeer(username);
+            list.appendChild(peerDiv);
+        });
+        
+        lucide.createIcons();
+    }
+
+    function updateGroupsList() {
+        const list = document.getElementById('groups-list');
+        const countEl = document.getElementById('group-count');
+        
+        const groupEntries = Object.entries(groups);
+        
+        countEl.textContent = groupEntries.length;
+        
+        if (groupEntries.length === 0) {
+            list.innerHTML = `
+                <div class="text-center p-6">
+                    <i data-lucide="users-2" class="w-10 h-10 mx-auto mb-2" style="color: #28B1D7;"></i>
+                    <p class="text-xs mono" style="color: #3dc9ed;">No groups created</p>
+                </div>
+            `;
+            lucide.createIcons();
+            return;
+        }
+
+        list.innerHTML = '';
+        
+        groupEntries.forEach(([groupId, groupData]) => {
+            const groupDiv = document.createElement('div');
+            groupDiv.className = `group-item p-2 rounded ${selectedGroup === groupId ? 'active' : ''}`;
+            groupDiv.setAttribute('data-group-id', groupId);
+            
+            groupDiv.innerHTML = `
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="users-2" class="w-4 h-4" style="color: #28B1D7;"></i>
+                        <span class="font-semibold text-sm mono" style="color: #28B1D7;">${escapeHtml(groupData.name)}</span>
+                    </div>
+                    <span class="badge-hacker">${groupData.members.length}</span>
+                </div>
+                <div class="text-xs mono" style="color: #3dc9ed;">By: ${escapeHtml(groupData.creator)}</div>
+            `;
+            
+            groupDiv.onclick = () => selectGroup(groupId, groupData);
+            list.appendChild(groupDiv);
+        });
+        
+        lucide.createIcons();
+    }
+
+    function selectPeer(username) {
+        document.querySelectorAll('.peer-item').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.group-item').forEach(el => el.classList.remove('active'));
+
+        selectedRecipient = username;
+        selectedGroup = null;
+        isGroupChat = false;
+        
+        const current = document.querySelector(`.peer-item[data-username="${selectedRecipient}"]`);
+        if (current) current.classList.add('active');
+        
+        const peerInfo = peerData.peers[username];
+        
+        document.getElementById('recipient-name').textContent = selectedRecipient;
+        
+        const statusEl = document.getElementById('recipient-status');
+        const inputEl = document.getElementById('message-input');
+        const sendBtn = document.getElementById('send-button');
+
+        if (peerInfo && (peerInfo.connection_type === 'websocket' || peerInfo.connection_type === 'both')) {
+            statusEl.innerHTML = `<span class="flex items-center mono text-xs" style="color: #3dc9ed;">
+                <i data-lucide="check-circle" class="w-3 h-3 mr-1"></i> 
+                [SECURE LINK] ${peerInfo.ip}:${peerInfo.port}
+            </span>`;
+            inputEl.disabled = false;
+            sendBtn.disabled = false;
+        } else {
+            statusEl.innerHTML = `<span class="flex items-center mono text-xs" style="color: #ffaa00;">
+                <i data-lucide="alert-triangle" class="w-3 h-3 mr-1"></i> 
+                [UDP ONLY] - No direct link
+            </span>`;
+            inputEl.disabled = true;
+            sendBtn.disabled = true;
+        }
+        
+        lucide.createIcons();
+        
+        const msgList = document.getElementById('message-list');
+        msgList.innerHTML = `
+            <div class="text-center py-10">
+                <i data-lucide="message-circle" class="w-10 h-10 mx-auto mb-3" style="color: #28B1D7; opacity: 0.6;"></i>
+                <p class="font-semibold mono" style="color: #28B1D7;">SECURE CHAT: <span style="color: #3dc9ed;">${selectedRecipient}</span></p>
+                <p class="text-xs mt-1 mono" style="color: #3dc9ed;">[END-TO-END ENCRYPTED]</p>
+            </div>
+        `;
+        lucide.createIcons();
+    }
+
+    function selectGroup(groupId, groupData) {
+        document.querySelectorAll('.peer-item').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.group-item').forEach(el => el.classList.remove('active'));
+
+        selectedGroup = groupId;
+        selectedRecipient = null;
+        isGroupChat = true;
+        
+        const current = document.querySelector(`.group-item[data-group-id="${groupId}"]`);
+        if (current) current.classList.add('active');
+        
+        document.getElementById('recipient-name').textContent = `[GROUP] ${groupData.name}`;
+        
+        const statusEl = document.getElementById('recipient-status');
+        const inputEl = document.getElementById('message-input');
+        const sendBtn = document.getElementById('send-button');
+
+        statusEl.innerHTML = `<span class="flex items-center mono text-xs" style="color: #3dc9ed;">
+            <i data-lucide="users-2" class="w-3 h-3 mr-1"></i> 
+            ${groupData.members.length} MEMBERS - ${groupData.members.join(', ')}
+        </span>`;
+        inputEl.disabled = false;
+        sendBtn.disabled = false;
+        
+        lucide.createIcons();
+        
+        const msgList = document.getElementById('message-list');
+        msgList.innerHTML = `
+            <div class="text-center py-10">
+                <i data-lucide="users-2" class="w-10 h-10 mx-auto mb-3" style="color: #28B1D7; opacity: 0.6;"></i>
+                <p class="font-semibold mono" style="color: #28B1D7;">GROUP: <span style="color: #3dc9ed;">${groupData.name}</span></p>
+                <p class="text-xs mt-1 mono" style="color: #3dc9ed;">[ENCRYPTED GROUP CHANNEL]</p>
+            </div>
+        `;
+        lucide.createIcons();
+    }
+
+    function displayMessage(sender, message, timestamp = null, messageId = null, isRead = false) {
+        const list = document.getElementById('message-list');
+        
+        // FIX BUG 1: Solo limpiar si NO hay mensajes reales
+        const hasMessages = list.querySelector('.message-bubble');
+        if (!hasMessages) {
+            list.innerHTML = '';
+        }
+        
+        const isLocal = sender === localUsername;
+        const time = formatTimestamp(timestamp);
+        
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `flex ${isLocal ? 'justify-end' : 'justify-start'} message-bubble`;
+        messageDiv.setAttribute('data-message-id', messageId);
+        
+        let readIndicator = '';
+        if (isLocal && messageId) {
+            if (isRead) {
+                readIndicator = `
+                    <div class="read-tick mt-1">
+                        <svg width="12" height="12" viewBox="0 0 64 64" fill="currentColor" style="display:inline-block;">
+                            <path d="M32,5 L5,25 L5,58 L59,58 L59,25 Z M32,13 L13,25 L51,25 Z M32,38 C28,38 25,35 25,31 C25,27 28,24 32,24 C36,24 39,27 39,31 C39,35 36,38 32,38 Z"/>
+                        </svg>
+                        <span class="ml-1 text-xs">READ</span>
+                    </div>
+                `;
+            }
+        }
+        
+        const senderColor = isLocal ? '#3dc9ed' : '#5ed4f0';
+        
+        messageDiv.innerHTML = `
+            <div class="max-w-2xl">
+                <div class="flex items-center mb-1 ${isLocal ? 'justify-end' : 'justify-start'}">
+                    <span class="text-xs font-semibold mono" style="color: ${senderColor};">${isLocal ? 'YOU' : escapeHtml(sender)}</span>
+                    <span class="text-xs ml-2 mono" style="color: #28B1D7; opacity: 0.7;">${time}</span>
+                </div>
+                <div class="px-3 py-2 rounded-lg ${isLocal ? 'message-sent' : 'message-received'}">
+                    <p class="text-xs break-words mono">${escapeHtml(message)}</p>
+                </div>
+                ${readIndicator}
+            </div>
+        `;
+        
+        list.appendChild(messageDiv);
+        list.scrollTop = list.scrollHeight;
+    }
+    
+    function displaySystemMessage(message, type = 'info') {
+        const list = document.getElementById('message-list');
+        
+        // FIX BUG 2: Solo limpiar si NO hay mensajes reales
+        const hasMessages = list.querySelector('.message-bubble');
+        if (!hasMessages) {
+            list.innerHTML = '';
+        }
+        
+        const colors = {
+            'info': 'bg-opacity-20 text-xs',
+            'success': 'bg-opacity-30 text-xs',
+            'warning': 'bg-yellow-900 bg-opacity-20 border-yellow-500 text-yellow-300',
+            'error': 'bg-red-900 bg-opacity-20 border-red-500 text-red-300'
+        };
+        
+        const msgDiv = document.createElement('div');
+        msgDiv.className = "text-center my-2 system-message";
+        msgDiv.innerHTML = `
+            <span class="inline-block px-3 py-1 font-semibold ${colors[type] || colors.info} border rounded mono" style="color: #28B1D7; border-color: #28B1D7; background-color: rgba(40, 177, 215, 0.1);">
+                ${escapeHtml(message)}
+            </span>
+        `;
+        list.appendChild(msgDiv);
+        list.scrollTop = list.scrollHeight;
+    }
+
+    // ========== GRUPOS ==========
+    
+    function showGroupModal() {
+        const modal = document.getElementById('group-modal');
+        const membersList = document.getElementById('group-members-list');
+        
+        const peers = Object.entries(peerData.peers).filter(([username]) => username !== localUsername);
+        
+        membersList.innerHTML = '';
+        
+        if (peers.length === 0) {
+            membersList.innerHTML = '<p class="text-xs mono" style="color: #28B1D7;">No peers available</p>';
+        } else {
+            peers.forEach(([username, info]) => {
+                const checkbox = document.createElement('div');
+                checkbox.className = 'flex items-center space-x-2 p-2 rounded cursor-pointer';
+                checkbox.style.cssText = 'background-color: rgba(40, 177, 215, 0.05);';
+                checkbox.innerHTML = `
+                    <input type="checkbox" id="member-${username}" value="${username}" class="w-4 h-4">
+                    <label for="member-${username}" class="text-sm mono cursor-pointer" style="color: #28B1D7;">${escapeHtml(username)}</label>
+                `;
+                membersList.appendChild(checkbox);
+            });
+        }
+        
+        modal.style.display = 'block';
+    }
+    
+    function hideGroupModal() {
+        const modal = document.getElementById('group-modal');
+        modal.style.display = 'none';
+        document.getElementById('group-name-input').value = '';
+        document.querySelectorAll('#group-members-list input[type="checkbox"]').forEach(cb => cb.checked = false);
+    }
+    
+    function createGroup() {
+        const groupName = document.getElementById('group-name-input').value.trim();
+        
+        if (!groupName) {
+            alert('[ERROR] Group name required');
+            return;
+        }
+        
+        const selectedMembers = Array.from(document.querySelectorAll('#group-members-list input[type="checkbox"]:checked'))
+            .map(cb => cb.value);
+        
+        if (selectedMembers.length === 0) {
+            alert('[ERROR] Select at least one member');
+            return;
+        }
+        
+        socket.emit('create_group', {
+            group_name: groupName,
+            members: selectedMembers
+        });
+        
+        hideGroupModal();
+    }
+
+    // ========== EVENT LISTENERS ==========
+    
+    document.getElementById('logout-btn').onclick = () => {
+        if (confirm('[CONFIRM] Terminate secure session?')) {
+            window.location.href = '/logout';
+        }
+    };
+
+    document.getElementById('send-button').onclick = () => {
+        const input = document.getElementById('message-input');
+        const message = input.value.trim();
+        
+        if (!message) return;
+        
+        const messageId = generateMessageId();
+        
+        if (isGroupChat && selectedGroup) {
+            socket.emit('send_group_message', {
+                group_id: selectedGroup,
+                encrypted_content: message,
+                message_id: messageId
+            });
+            
+            displayMessage(localUsername, message, null, messageId);
+        } else if (selectedRecipient) {
+            socket.emit('send_p2p_message', {
+                recipient: selectedRecipient,
+                encrypted_content: message,
+                message_id: messageId
+            });
+            
+            sentMessages[messageId] = {
+                recipient: selectedRecipient,
+                timestamp: Date.now()
+            };
+            
+            displayMessage(localUsername, message, null, messageId);
+        }
+        
+        input.value = '';
+        input.focus();
+    };
+    
+    document.getElementById('message-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter' && !this.disabled) {
+            document.getElementById('send-button').click();
+        }
+    });
+
+    // Tabs
+    document.getElementById('tab-peers').onclick = () => {
+        document.getElementById('tab-peers').classList.add('active-tab', 'btn-hacker');
+        document.getElementById('tab-peers').style.color = '';
+        document.getElementById('tab-groups').classList.remove('active-tab', 'btn-hacker');
+        document.getElementById('tab-groups').style.color = '#28B1D7';
+        
+        document.getElementById('peers-section').classList.remove('hidden');
+        document.getElementById('peers-section').classList.add('flex');
+        document.getElementById('groups-section').classList.add('hidden');
+        document.getElementById('groups-section').classList.remove('flex');
+    };
+    
+    document.getElementById('tab-groups').onclick = () => {
+        document.getElementById('tab-groups').classList.add('active-tab', 'btn-hacker');
+        document.getElementById('tab-groups').style.color = '';
+        document.getElementById('tab-peers').classList.remove('active-tab', 'btn-hacker');
+        document.getElementById('tab-peers').style.color = '#28B1D7';
+        
+        document.getElementById('groups-section').classList.remove('hidden');
+        document.getElementById('groups-section').classList.add('flex');
+        document.getElementById('peers-section').classList.add('hidden');
+        document.getElementById('peers-section').classList.remove('flex');
+    };
+
+    // Modal de grupos
+    document.getElementById('create-group-btn').onclick = showGroupModal;
+    document.querySelector('.close-modal').onclick = hideGroupModal;
+    document.getElementById('cancel-group-btn').onclick = hideGroupModal;
+    document.getElementById('confirm-group-btn').onclick = createGroup;
+    
+    window.onclick = (event) => {
+        const modal = document.getElementById('group-modal');
+        if (event.target == modal) {
+            hideGroupModal();
+        }
+    };
+
+    // ========== SOCKET.IO HANDLERS ==========
+    
+    socket.on('connect', () => {
+        console.log('[SYSTEM] Connected to server');
+        updateConnectionStatus(true);
+        displaySystemMessage('[SECURE] Connection established', 'success');
+    });
+
+    socket.on('disconnect', () => {
+        console.log('[SYSTEM] Disconnected from server');
+        updateConnectionStatus(false);
+        displaySystemMessage('[ERROR] Connection lost', 'error');
+    });
+    
+    socket.on('update_peers', (data) => {
+        console.log('[PEERS] Update:', data);
+        
+        peerData.peers = data.peers || {};
+        peerData.socketio_connected = data.socketio_connected || [];
+        peerData.udp_peers = data.udp_peers || {};
+        
+        updatePeerList();
+        
+        // FIX BUG 3: Comentado - innecesario y causa re-renderizado
+        // if (selectedRecipient) {
+        //     selectPeer(selectedRecipient);
+        // }
+    });
+
+    socket.on('system_message', (data) => {
+        const type = data.type || 'info';
+        displaySystemMessage(data.message, type);
+    });
+    
+    socket.on('p2p_message', (data) => {
+        const sender = data.sender;
+        const message = data.encrypted_content;
+        const timestamp = data.timestamp;
+        const messageId = data.message_id;
+        
+        console.log('[MSG] From:', sender, '-', message);
+        
+        if (selectedRecipient === sender) {
+            displayMessage(sender, message, timestamp, messageId);
+            
+            socket.emit('message_read_confirmation', {
+                message_id: messageId
+            });
+        } else {
+            showNotification(sender, message, 'message');
+        }
+    });
+
+    socket.on('message_read_status', (data) => {
+        const messageId = data.message_id;
+        const readBy = data.read_by;
+        
+        console.log('[READ] Message', messageId, 'read by', readBy);
+        
+        const messageDiv = document.querySelector(`[data-message-id="${messageId}"]`);
+        if (messageDiv) {
+            const existingTick = messageDiv.querySelector('.read-tick');
+            if (!existingTick) {
+                const tickHtml = `
+                    <div class="read-tick mt-1">
+                        <svg width="12" height="12" viewBox="0 0 64 64" fill="currentColor" style="display:inline-block;">
+                            <path d="M32,5 L5,25 L5,58 L59,58 L59,25 Z M32,13 L13,25 L51,25 Z M32,38 C28,38 25,35 25,31 C25,27 28,24 32,24 C36,24 39,27 39,31 C39,35 36,38 32,38 Z"/>
+                        </svg>
+                        <span class="ml-1 text-xs">READ</span>
+                    </div>
+                `;
+                messageDiv.querySelector('.max-w-2xl').insertAdjacentHTML('beforeend', tickHtml);
+            }
+        }
+    });
+
+    socket.on('group_created', (data) => {
+        const groupId = data.group_id;
+        const groupName = data.group_name;
+        const members = data.members;
+        const creator = data.creator;
+        
+        groups[groupId] = {
+            name: groupName,
+            members: members,
+            creator: creator
+        };
+        
+        updateGroupsList();
+        displaySystemMessage(`[GROUP] "${groupName}" created`, 'success');
+    });
+
+    socket.on('group_invitation', (data) => {
+        const groupId = data.group_id;
+        const groupName = data.group_name;
+        const creator = data.creator;
+        const members = data.members;
+        
+        groups[groupId] = {
+            name: groupName,
+            members: members,
+            creator: creator
+        };
+        
+        updateGroupsList();
+        displaySystemMessage(`[GROUP] Invited to "${groupName}" by ${creator}`, 'info');
+    });
+
+    socket.on('group_message', (data) => {
+        const groupId = data.group_id;
+        const groupName = data.group_name;
+        const sender = data.sender;
+        const message = data.encrypted_content;
+        const timestamp = data.timestamp;
+        
+        console.log('[GROUP MSG] From:', sender, 'in', groupName);
+        
+        if (selectedGroup === groupId) {
+            displayMessage(sender, message, timestamp);
+        } else {
+            showNotification(`${sender} (${groupName})`, message, 'group');
+        }
+    });
+
+    // ========== THREE-PASS PROTOCOL HANDLERS ==========
+    
+    // PASO 1: Receptor recibe mensaje cifrado por el remitente
+    socket.on('three_pass_step1', (data) => {
+        console.log('[THREE-PASS] PASO 1 recibido de:', data.sender);
+        console.log('[THREE-PASS] Message ID:', data.message_id);
+        
+        // El receptor reenvía el paquete completo al servidor para que ejecute el PASO 2
+        socket.emit('three_pass_step1', data);
+    });
+
+    // PASO 2: Remitente recibe mensaje doblemente cifrado
+    socket.on('three_pass_step2', (data) => {
+        console.log('[THREE-PASS] PASO 2 recibido de:', data.receiver);
+        console.log('[THREE-PASS] Message ID:', data.message_id);
+        
+        // El remitente reenvía el paquete al servidor para que ejecute el PASO 3
+        socket.emit('three_pass_step2', data);
+    });
+
+    // PASO 3: Receptor recibe mensaje con solo su capa de cifrado
+    socket.on('three_pass_step3', (data) => {
+        console.log('[THREE-PASS] PASO 3 recibido de:', data.sender);
+        console.log('[THREE-PASS] Message ID:', data.message_id);
+        
+        // El receptor reenvía el paquete al servidor para descifrado final (PASO 4)
+        socket.emit('three_pass_step3', data);
+    });
+
+    // Notificación de que el protocolo inició
+    socket.on('three_pass_initiated', (data) => {
+        console.log('[THREE-PASS] Protocolo iniciado para mensaje:', data.message_id);
+        console.log('[THREE-PASS] Destinatario:', data.recipient);
+        console.log('[THREE-PASS] Paso actual:', data.step);
+        
+        // Mostrar indicador visual (opcional)
+        displaySystemMessage(`[🔐 THREE-PASS] Enviando mensaje seguro a ${data.recipient}...`, 'info');
+    });
+
+    // Notificación de mensaje entregado exitosamente
+    socket.on('three_pass_delivered', (data) => {
+        console.log('[THREE-PASS] ✅ Mensaje entregado:', data.message_id);
+        console.log('[THREE-PASS] Destinatario:', data.recipient);
+        
+        // Mostrar confirmación de entrega
+        displaySystemMessage(`[✅ DELIVERED] Mensaje entregado a ${data.recipient}`, 'success');
+    });
+
+    // Solicitar permisos de notificación
+    if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+    }
+
+    // Inicializar iconos
+    lucide.createIcons();
+    
+    console.log('[SYSTEM] Guardianes H.E. initialized');
+    console.log('[USER]', localUsername, '-', localIP + ':' + localPort);
+</script>
+</body>
+</html>
